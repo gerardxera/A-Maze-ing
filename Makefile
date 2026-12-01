@@ -1,13 +1,15 @@
-VENV_BIN := $(shell if [ -d .venv/bin ]; then echo .venv/bin/; fi)
-PYTHON   := $(VENV_BIN)python3
-PIP      := $(VENV_BIN)pip
+VENV_DIR := .venv
+VENV_BIN := $(VENV_DIR)/bin
+PYTHON   := $(VENV_BIN)/python3
+PIP      := $(VENV_BIN)/pip
 CONFIG   := config.txt
 
 .PHONY: install run debug clean lint lint-strict build
 
 install:
+	python3 -m venv .venv
 	$(PIP) install --upgrade pip
-	$(PIP) install pydantic flake8 mypy build
+	$(PIP) install -r requirements.txt
 
 run:
 	$(PYTHON) a_maze_ing.py $(CONFIG)

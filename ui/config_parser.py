@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 """Nuevo Elemento del codigo"""
-CLAVES_OFICIALES = {
+VALID_KEYS = {
         "WIDTH", "HEIGHT", "ENTRY", "EXIT",
         "OUTPUT_FILE", "PERFECT", "SEED"
 }
@@ -108,12 +108,12 @@ def parse_config_file(file_path: str) -> MazeConfig:
         if not clean_key:
             raise ValueError(f"Clave vacia en linea {line_num}")
         """Nuevo Elemento del codigo"""
-        if clean_key_upper not in CLAVES_OFICIALES:
-            claves_str = ", ".join(sorted(CLAVES_OFICIALES))
+        if clean_key_upper not in VALID_KEYS:
+            str_keys = ", ".join(VALID_KEYS)
             raise ValueError(
                 f"Error en linea {line_num}: "
-                f"Clave descocida del archivo config.txt '{key.strip()}'..\n"
-                f"Las clases del subject son: {claves_str}"
+                f"Clave desconocida del archivo config.txt '{key.strip()}'..\n"
+                f"Las claves del subject son: {str_keys}"
             )
 
         if clean_key in raw_data:
