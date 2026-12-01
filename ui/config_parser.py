@@ -5,6 +5,13 @@ from typing import Any
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 
+"""Nuevo Elemento del codigo"""
+CLAVES_OFICIALES = {
+        "WIDTH", "HEIGHT", "ENTRY", "EXIT",
+        "OUTPUT_FILE", "PERFECT", "SEED"
+}
+
+
 class MazeConfig(BaseModel):
     width: int = Field(ge=2, description="Ancho del laberinto (minimo 2)")
     height: int = Field(ge=2, description="Alto del laberinto (minimo 2)")
@@ -92,10 +99,23 @@ def parse_config_file(file_path: str) -> MazeConfig:
                 "Se esperaba KEY=VALUE"
             )
         key, value = line.split("=", maxsplit=1)
+
+        """NuevoElemton del codigo"""
+        clean_key_upper = key.strip().upper()
+
         clean_key = key.strip().lower()
         clean_value = value.strip()
         if not clean_key:
             raise ValueError(f"Clave vacia en linea {line_num}")
+        """Nuevo Elemento del codigo"""
+        if clean_key_upper not in CLAVES_OFICIALES:
+            claves_str = ", ".join(sorted(CLAVES_OFICIALES))
+            raise ValueError(
+                f"Error en linea {line_num}: "
+                f"Clave descocida del archivo config.txt '{key.strip()}'..\n"
+                f"Las clases del subject son: {claves_str}"
+            )
+
         if clean_key in raw_data:
             raise ValueError(
                 f"Clave duplicada '{key.strip()}' en linea {line_num}"
