@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Modulo principal que proporciona la interfaz publica MazeGenerator."""
+"""Main module providing the public MazeGenerator interface."""
 
 import random
 from dataclasses import dataclass
@@ -19,25 +19,26 @@ from mazegen.strategies.pacman_board import PacmanBoard
 
 @dataclass
 class MazeResult:
-    """Contenedor de resultados del laberinto generado."""
+    """Container for generated maze results."""
 
     grid: Grid
     entry: tuple[int, int]
     exit_pos: tuple[int, int]
     path: list[tuple[int, int]]
     solution: str
+    seed: int
 
     def to_string(self) -> str:
-        """Devuelve el laberinto serializado en el formato oficial."""
+        """Return the maze serialized in the official format."""
         return serialize_maze(self.grid, self.entry, self.exit_pos)
 
     def save(self, filepath: str) -> None:
-        """Guarda el laberinto en un archivo de texto."""
+        """Save the maze to a text file."""
         save_maze_to_file(filepath, self.grid, self.entry, self.exit_pos)
 
 
 class MazeGenerator:
-    """Fachada principal para la generacion y resolucion de laberintos."""
+    """Main facade for maze generation and solving."""
 
     def __init__(
         self,
@@ -49,16 +50,16 @@ class MazeGenerator:
         seed: int | None = None,
         strategy: GenerationStrategy | None = None,
     ) -> None:
-        """Inicializa los parametros por defecto del generador.
+        """Initialize default parameters for the generator.
 
         Args:
-            width: Ancho del laberinto en celdas.
-            height: Alto del laberinto en celdas.
-            entry: Coordenadas (x, y) de entrada.
-            exit_pos: Coordenadas (x, y) de salida.
-            perfect: True para laberinto perfecto; False para modo Pac-Man.
-            seed: Semilla opcional para reproducibilidad.
-            strategy: Estrategia de generacion personalizada opcional.
+            width: Maze width in cells.
+            height: Maze height in cells.
+            entry: Entry (x, y) coordinates.
+            exit_pos: Exit (x, y) coordinates.
+            perfect: True for a perfect maze; False for Pac-Man mode.
+            seed: Optional seed for reproducibility.
+            strategy: Optional custom generation strategy.
         """
         self.width: int = width
         self.height: int = height
@@ -77,48 +78,55 @@ class MazeGenerator:
         exit_pos: tuple[int, int] | None = None,
         perfect: bool | None = None,
         seed: int | None = None,
+        random_seed: bool = False,
     ) -> MazeResult:
-        """Genera y resuelve un laberinto completo.
+        """Generate and solve a complete maze.
 
         Args:
-            width: Ancho de la cuadricula (sobrescribe el de __init__).
-            height: Alto de la cuadricula (sobrescribe el de __init__).
-            entry: Coordenadas (x, y) de inicio.
-            exit_pos: Coordenadas (x, y) de fin.
-            perfect: True para laberinto perfecto, False para imperfecto.
-            seed: Semilla opcional para reproducibilidad estricta.
+            width: Grid width (overrides __init__ value).
+            height: Grid height (overrides __init__ value).
+            entry: Start (x, y) coordinates.
+            exit_pos: End (x, y) coordinates.
+            perfect: True for perfect maze, False for imperfect.
+            seed: Optional seed for strict reproducibility.
+            random_seed: If True, ignore fixed seed and pick a new one.
 
         Returns:
-            MazeResult con la cuadricula, coordenadas, camino y solucion.
+            MazeResult containing grid, coordinates, path, and solution.
 
         Raises:
-            ValueError: Si las dimensiones o coordenadas son invalidas.
+            ValueError: If dimensions or coordinates are invalid.
         """
         w = width if width is not None else self.width
         h = height if height is not None else self.height
         ent = entry if entry is not None else self.entry
         ext_cfg = exit_pos if exit_pos is not None else self.exit_pos
         is_perf = perfect if perfect is not None else self.perfect
-        active_seed = seed if seed is not None else self.seed
+
+        if random_seed:
+            active_seed = random.SystemRandom().randint(0, 2**32 - 1)
+        elif seed is not None:
+            active_seed = seed
+        elif self.seed is not None:
+            active_seed = self.seed
+        else:
+            active_seed = random.SystemRandom().randint(0, 2**32 - 1)
 
         if w <= 0 or h <= 0:
-            raise ValueError("Las dimensiones deben ser positivas.")
+            raise ValueError("Maze dimensions must be positive.")
 
         actual_exit = ext_cfg if ext_cfg is not None else (w - 1, h - 1)
 
         if not (0 <= ent[0] < w and 0 <= ent[1] < h):
-            raise ValueError(f"Entrada {ent} fuera de limites.")
+            raise ValueError(f"Entry {ent} is out of bounds.")
         if not (0 <= actual_exit[0] < w and 0 <= actual_exit[1] < h):
-            raise ValueError(f"Salida {actual_exit} fuera de limites.")
+            raise ValueError(f"Exit {actual_exit} is out of bounds.")
         if ent == actual_exit:
             raise ValueError(
-                "La entrada y la salida deben tener coordenadas distintas."
+                "Entry and exit must have distinct coordinates."
             )
 
-        if active_seed is not None:
-            random.seed(active_seed)
-        else:
-            random.seed()
+        random.seed(active_seed)
 
         grid = Grid(w, h)
         apply_pattern_42(grid)
@@ -129,7 +137,7 @@ class MazeGenerator:
             ext_cell is not None and ext_cell.is_42_cell
         ):
             raise ValueError(
-                "La entrada o la salida colisiona con una celda del '42'."
+                "Entry or exit collides with a '42' pattern cell."
             )
 
         selected = self.strategy
@@ -147,34 +155,39 @@ class MazeGenerator:
             exit_pos=actual_exit,
             path=path,
             solution=solution,
+            seed=active_seed,
         )
         return self._result
 
     def _require_result(self) -> MazeResult:
-        """Verifica que generate() se haya ejecutado antes de consultar."""
+        """Ensure generate() has been called before accessing results."""
         if self._result is None:
             raise RuntimeError(
-                "Debe llamar a generate() antes de acceder al resultado."
+                "Must call generate() before accessing the result."
             )
         return self._result
 
     def get_grid(self) -> list[list[int]]:
-        """Retorna la matriz de enteros con los estados de cada celda."""
+        """Return the integer matrix with cell wall states."""
         return self._require_result().grid.to_int_matrix()
 
     def get_shortest_path(self) -> list[tuple[int, int]]:
-        """Retorna la secuencia de coordenadas del camino mas corto."""
+        """Return the sequence of coordinates for the shortest path."""
         return self._require_result().path
 
+    def get_seed(self) -> int:
+        """Return the active seed used for the latest maze."""
+        return self._require_result().seed
+
     def get_path_directions(self) -> str:
-        """Retorna el camino mas corto serializado en texto ('NESW')."""
+        """Return the shortest path serialized as text ('NESW')."""
         return self._require_result().solution
 
     def to_hex_output(self) -> str:
-        """Serializa la cuadricula completa a formato hexadecimal."""
+        """Serialize the complete grid into hexadecimal format."""
         res = self._require_result()
         return "\n".join(encode_grid_to_hex(res.grid))
 
     def write_output_file(self, path: str) -> None:
-        """Escribe el fichero de salida en el formato exigido."""
+        """Write the output file in the required format."""
         self._require_result().save(path)

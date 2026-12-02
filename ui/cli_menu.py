@@ -1,5 +1,6 @@
 #!/usr/bin/python3
 
+import time
 from typing import Protocol
 from ui.config_parser import MazeConfig
 from ui.renderer.ascii_renderer import AsciiRenderer
@@ -8,7 +9,7 @@ from ui.renderer.ascii_renderer import AsciiRenderer
 class MazeGeneratorProtocol(Protocol):
     """Contract of methods required from the maze generator."""
 
-    def generate(self) -> None:
+    def generate(self, random_seed: bool = False) -> None:
         """Generates or regenerates the maze."""
         ...
 
@@ -24,6 +25,10 @@ class MazeGeneratorProtocol(Protocol):
         """Saves the hex-encoded maze to an output file."""
         ...
 
+    def get_seed(self) -> int:
+        """Returns the active seed of the current maze."""
+        ...
+
 
 def _clear_screen() -> None:
     print("\033[H\033[2J\033[3J", end="", flush=True)
@@ -32,6 +37,7 @@ def _clear_screen() -> None:
 def _print_menu_options(
     renderer: AsciiRenderer,
     config: MazeConfig,
+    current_seed: int,
     status_msg: str,
 ) -> None:
     path_state = "VISIBLE" if renderer.show_path else "HIDDEN"
@@ -40,7 +46,7 @@ def _print_menu_options(
     print("-" * 58)
     print(
         f"Size: {config.width}x{config.height} | "
-        f"Mode: {mode_state} | Seed: {config.seed}"
+        f"Mode: {mode_state} | Seed: {current_seed}"
     )
     print(
         f"Walls: {renderer.wall_color_name} | "
@@ -58,6 +64,19 @@ def _print_menu_options(
         print(f">> {status_msg}")
 
 
+def _animate_path(
+    renderer: AsciiRenderer,
+    grid: list[list[int]],
+    config: MazeConfig,
+    path: list[tuple[int, int]],
+) -> None:
+    """Animate the path step-by-step from entry to exit."""
+    for step in range(1, len(path) + 1):
+        _clear_screen()
+        renderer.render(grid, config.entry, config.exit, path[:step])
+        time.sleep(0.035)
+
+
 def run_cli_menu(
     generator: MazeGeneratorProtocol,
     config: MazeConfig,
@@ -69,8 +88,9 @@ def run_cli_menu(
         _clear_screen()
         grid = generator.get_grid()
         path = generator.get_shortest_path()
+        current_seed = generator.get_seed()
         renderer.render(grid, config.entry, config.exit, path)
-        _print_menu_options(renderer, config, status_msg)
+        _print_menu_options(renderer, config, current_seed, status_msg)
         status_msg = ""
 
         try:
@@ -80,14 +100,16 @@ def run_cli_menu(
             break
 
         if choice == "1":
-            generator.generate()
+            generator.generate(random_seed=True)
             generator.write_output_file(config.output_file)
             status_msg = (
-                f"New maze generated and saved to '{config.output_file}'."
+                f"New maze (Seed: {generator.get_seed()}) "
+                f"saved to '{config.output_file}'."
             )
         elif choice == "2":
             renderer.toggle_path()
             if renderer.show_path:
+                _animate_path(renderer, grid, config, path)
                 status_msg = "Path display enabled."
             else:
                 status_msg = "Path display hidden."

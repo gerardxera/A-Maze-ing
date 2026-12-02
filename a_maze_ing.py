@@ -21,9 +21,9 @@ class MazeGeneratorAdapter:
         )
         self._result: MazeResult | None = None
 
-    def generate(self) -> None:
+    def generate(self, random_seed: bool = False) -> None:
         """Generates or regenerates the maze using the backend engine."""
-        self._result = self._generator.generate()
+        self._result = self._generator.generate(random_seed=random_seed)
 
     def get_grid(self) -> list[list[int]]:
         """Returns the wall matrix (0 to 15) for the renderer."""
@@ -42,6 +42,12 @@ class MazeGeneratorAdapter:
         if self._result is None:
             raise RuntimeError("The maze has not been generated yet.")
         self._result.save(path)
+
+    def get_seed(self) -> int:
+        """Returns the active seed of the current maze."""
+        if self._result is None:
+            raise RuntimeError("The maze has not been generated yet.")
+        return self._result.seed
 
 
 def main() -> None:
