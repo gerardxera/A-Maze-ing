@@ -67,6 +67,9 @@ def main() -> None:
         generator.generate()
         generator.write_output_file(config.output_file)
         run_cli_menu(generator, config)
+    except KeyboardInterrupt:
+        print("\nExecution interrupted by user. Exiting...")
+        sys.exit(0)
     except (
         FileNotFoundError,
         ValueError,
