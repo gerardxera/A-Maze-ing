@@ -1,12 +1,12 @@
-# Sirve para ignorar los errores dentro del .venv
-# Es necesario el detectar errores detien la ejecucion 
-# y no ejecutaria la linea mypy --strict .
+# Excluye entornos virtuales y artefactos de build si se ejecuta
+# flake8 desde la raíz del repositorio (evita falsos errores y
+# que make detenga la ejecución antes de lanzar mypy).
 
 [flake8]
 max-line-length = 79
-exclude =
+extend-exclude =
     .venv,
-    __pycache__,
+    venv,
     .mypy_cache,
     .pytest_cache,
     build,
