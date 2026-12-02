@@ -83,7 +83,7 @@ class AsciiRenderer:
             p42_ansi = PATTERN_42_COLORS[self.pattern42_color_name]
             return f"{p42_ansi}███{RESET}"
         if self.show_path and coord in path_set:
-            return f"{PATH_COLOR} · {RESET}"
+            return f"{PATH_COLOR} ● {RESET}"
         return "   "
 
     def render(
@@ -102,23 +102,23 @@ class AsciiRenderer:
         w_ansi = WALL_COLORS[self.wall_color_name]
         path_set = set(path)
 
-        top_parts: list[str] = [f"{w_ansi}+"]
+        top_parts: list[str] = [f"{w_ansi}╬"]
         for x in range(width):
             has_north = bool(grid[0][x] & WALL_NORTH)
-            top_parts.append("---+" if has_north else "   +")
+            top_parts.append("═══╬" if has_north else "   ╬")
         top_parts.append(RESET)
         print("".join(top_parts))
 
         for y in range(height):
             body_parts: list[str] = []
-            bottom_parts: list[str] = [f"{w_ansi}+"]
+            bottom_parts: list[str] = [f"{w_ansi}╬"]
 
             for x in range(width):
                 val = grid[y][x]
                 if x == 0:
                     has_west = bool(val & WALL_WEST)
                     body_parts.append(
-                        f"{w_ansi}|{RESET}" if has_west else " "
+                        f"{w_ansi}║{RESET}" if has_west else " "
                     )
 
                 interior = self._format_cell_interior(
@@ -128,11 +128,11 @@ class AsciiRenderer:
 
                 has_east = bool(val & WALL_EAST)
                 body_parts.append(
-                    f"{w_ansi}|{RESET}" if has_east else " "
+                    f"{w_ansi}║{RESET}" if has_east else " "
                 )
 
                 has_south = bool(val & WALL_SOUTH)
-                bottom_parts.append("---+" if has_south else "   +")
+                bottom_parts.append("═══╬" if has_south else "   ╬")
 
             bottom_parts.append(RESET)
             print("".join(body_parts))
