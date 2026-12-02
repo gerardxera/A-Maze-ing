@@ -1,9 +1,10 @@
 #!/usr/bin/python3
 
+import shutil
 import time
 from typing import Protocol
 from ui.config_parser import MazeConfig
-from ui.renderer.ascii_renderer import AsciiRenderer
+from ui.renderer.ascii_renderer import AsciiRenderer, WALL_ALL
 
 
 class MazeGeneratorProtocol(Protocol):
@@ -34,11 +35,31 @@ def _clear_screen() -> None:
     print("\033[H\033[2J\033[3J", end="", flush=True)
 
 
+def _has_42_pattern(grid: list[list[int]]) -> bool:
+    """Return True if the grid contains closed cells for the '42' pattern."""
+    return any(cell == WALL_ALL for row in grid for cell in row)
+
+
+def _get_screen_warning(width: int, height: int) -> str:
+    """Return a warning if the maze exceeds the current terminal size."""
+    term_size = shutil.get_terminal_size(fallback=(120, 40))
+    needed_cols = width * 4 + 1
+    needed_rows = height * 2 + 14
+    if needed_cols > term_size.columns or needed_rows > term_size.lines:
+        return (
+            f"Warning: Maze ({needed_cols}x{needed_rows} chars) exceeds "
+            f"terminal ({term_size.columns}x{term_size.lines}). "
+            "Maximize window or zoom out."
+        )
+    return ""
+
+
 def _print_menu_options(
     renderer: AsciiRenderer,
     config: MazeConfig,
     current_seed: int,
     status_msg: str,
+    warnings: list[str],
 ) -> None:
     path_state = "VISIBLE" if renderer.show_path else "HIDDEN"
     mode_state = "Perfect (1 path)" if config.perfect else "Pac-Man"
@@ -60,6 +81,8 @@ def _print_menu_options(
     print("  [4] Change '42' pattern color")
     print("  [5] Exit")
     print("-" * 58)
+    for warning in warnings:
+        print(f"!! {warning}")
     if status_msg:
         print(f">> {status_msg}")
 
@@ -89,8 +112,20 @@ def run_cli_menu(
         grid = generator.get_grid()
         path = generator.get_shortest_path()
         current_seed = generator.get_seed()
+
+        warnings: list[str] = []
+        if not _has_42_pattern(grid):
+            warnings.append(
+                "Warning: Maze is too small to display the '42' pattern."
+            )
+        screen_warn = _get_screen_warning(config.width, config.height)
+        if screen_warn:
+            warnings.append(screen_warn)
+
         renderer.render(grid, config.entry, config.exit, path)
-        _print_menu_options(renderer, config, current_seed, status_msg)
+        _print_menu_options(
+            renderer, config, current_seed, status_msg, warnings
+        )
         status_msg = ""
 
         try:

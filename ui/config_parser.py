@@ -14,10 +14,21 @@ VALID_KEYS: tuple[str, ...] = (
     "SEED",
 )
 
+MAX_WIDTH: int = 50
+MAX_HEIGHT: int = 24
+
 
 class MazeConfig(BaseModel):
-    width: int = Field(ge=2, description="Maze width (minimum 2)")
-    height: int = Field(ge=2, description="Maze height (minimum 2)")
+    width: int = Field(
+        ge=2,
+        le=MAX_WIDTH,
+        description=f"Maze width (2 to {MAX_WIDTH})",
+    )
+    height: int = Field(
+        ge=2,
+        le=MAX_HEIGHT,
+        description=f"Maze height (2 to {MAX_HEIGHT})",
+    )
     entry: tuple[int, int]
     exit: tuple[int, int]
     output_file: str = Field(min_length=1)
