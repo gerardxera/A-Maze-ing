@@ -2,7 +2,13 @@
 
 from pathlib import Path
 from typing import Any
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 VALID_KEYS: tuple[str, ...] = (
     "WIDTH",
@@ -19,16 +25,8 @@ MAX_HEIGHT: int = 24
 
 
 class MazeConfig(BaseModel):
-    width: int = Field(
-        ge=2,
-        le=MAX_WIDTH,
-        description=f"Maze width (2 to {MAX_WIDTH})",
-    )
-    height: int = Field(
-        ge=2,
-        le=MAX_HEIGHT,
-        description=f"Maze height (2 to {MAX_HEIGHT})",
-    )
+    width: int = Field(ge=2, description="Maze width (minimum 2)")
+    height: int = Field(ge=2, description="Maze height (minimum 2)")
     entry: tuple[int, int]
     exit: tuple[int, int]
     output_file: str = Field(min_length=1)
@@ -75,6 +73,12 @@ class MazeConfig(BaseModel):
 
     @model_validator(mode="after")
     def check_bounds_and_points(self) -> "MazeConfig":
+        if self.width > MAX_WIDTH or self.height > MAX_HEIGHT:
+            raise ValueError(
+                f"Maze size ({self.width}x{self.height}) is too large. "
+                f"Maximum allowed is {MAX_WIDTH}x{MAX_HEIGHT}."
+            )
+
         ex, ey = self.entry
         xx, xy = self.exit
 
@@ -132,4 +136,12 @@ def parse_config_file(file_path: str) -> MazeConfig:
             )
         raw_data[clean_key] = clean_value
 
-    return MazeConfig.model_validate(raw_data)
+    try:
+        return MazeConfig.model_validate(raw_data)
+    except ValidationError as err:
+        details: list[str] = []
+        for issue in err.errors():
+            loc = ".".join(str(part) for part in issue["loc"]).upper()
+            msg = issue["msg"].removeprefix("Value error, ")
+            details.append(f"  - {loc}: {msg}" if loc else f"  - {msg}")
+        raise ValueError("\n".join(details)) from err
