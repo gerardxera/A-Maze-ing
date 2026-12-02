@@ -4,17 +4,20 @@ from pathlib import Path
 from typing import Any
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-
-"""Nuevo Elemento del codigo"""
-VALID_KEYS = {
-        "WIDTH", "HEIGHT", "ENTRY", "EXIT",
-        "OUTPUT_FILE", "PERFECT", "SEED"
-}
+VALID_KEYS: tuple[str, ...] = (
+    "WIDTH",
+    "HEIGHT",
+    "ENTRY",
+    "EXIT",
+    "OUTPUT_FILE",
+    "PERFECT",
+    "SEED",
+)
 
 
 class MazeConfig(BaseModel):
-    width: int = Field(ge=2, description="Ancho del laberinto (minimo 2)")
-    height: int = Field(ge=2, description="Alto del laberinto (minimo 2)")
+    width: int = Field(ge=2, description="Maze width (minimum 2)")
+    height: int = Field(ge=2, description="Maze height (minimum 2)")
     entry: tuple[int, int]
     exit: tuple[int, int]
     output_file: str = Field(min_length=1)
@@ -30,15 +33,15 @@ class MazeConfig(BaseModel):
             parts = [p.strip() for p in value.split(",")]
             if len(parts) != 2:
                 raise ValueError(
-                    f"Coordenada invalida '{value}'. Formato esperado: x,y"
+                    f"Invalid coordinate '{value}'. Expected format: x,y"
                 )
             try:
                 return (int(parts[0]), int(parts[1]))
             except ValueError as err:
                 raise ValueError(
-                    f"Las coordenadas deben ser enteros: '{value}'"
+                    f"Coordinates must be integers: '{value}'"
                 ) from err
-        raise ValueError(f"Tipo invalido para coordenada: {value}")
+        raise ValueError(f"Invalid type for coordinate: {value}")
 
     @field_validator("seed", mode="before")
     @classmethod
@@ -53,11 +56,11 @@ class MazeConfig(BaseModel):
                 return int(cleaned)
             except ValueError as err:
                 raise ValueError(
-                    f"SEED debe ser entero o None, recibido: '{value}'"
+                    f"SEED must be an integer or None, got: '{value}'"
                 ) from err
         if isinstance(value, int) and not isinstance(value, bool):
             return value
-        raise ValueError(f"SEED invalido: {value}")
+        raise ValueError(f"Invalid SEED: {value}")
 
     @model_validator(mode="after")
     def check_bounds_and_points(self) -> "MazeConfig":
@@ -66,16 +69,16 @@ class MazeConfig(BaseModel):
 
         if not (0 <= ex < self.width and 0 <= ey < self.height):
             raise ValueError(
-                f"ENTRY {self.entry} fuera de limites "
+                f"ENTRY {self.entry} out of bounds "
                 f"({self.width}x{self.height})"
             )
         if not (0 <= xx < self.width and 0 <= xy < self.height):
             raise ValueError(
-                f"EXIT {self.exit} fuera de limites "
+                f"EXIT {self.exit} out of bounds "
                 f"({self.width}x{self.height})"
             )
         if self.entry == self.exit:
-            raise ValueError("ENTRY y EXIT no pueden ser la misma celda")
+            raise ValueError("ENTRY and EXIT cannot be the same cell")
         return self
 
 
@@ -83,7 +86,7 @@ def parse_config_file(file_path: str) -> MazeConfig:
     path = Path(file_path)
     if not path.is_file():
         raise FileNotFoundError(
-            f"No se encontro el archivo de configuracion: {file_path}"
+            f"Configuration file not found: {file_path}"
         )
 
     raw_data: dict[str, str] = {}
@@ -95,30 +98,26 @@ def parse_config_file(file_path: str) -> MazeConfig:
             continue
         if "=" not in line:
             raise ValueError(
-                f"Error de sintaxis en linea {line_num}: '{raw_line}'. "
-                "Se esperaba KEY=VALUE"
+                f"Syntax error on line {line_num}: '{raw_line}'. "
+                "Expected KEY=VALUE"
             )
         key, value = line.split("=", maxsplit=1)
-
-        """NuevoElemton del codigo"""
         clean_key_upper = key.strip().upper()
-
         clean_key = key.strip().lower()
         clean_value = value.strip()
-        if not clean_key:
-            raise ValueError(f"Clave vacia en linea {line_num}")
-        """Nuevo Elemento del codigo"""
-        if clean_key_upper not in VALID_KEYS:
-            str_keys = ", ".join(VALID_KEYS)
-            raise ValueError(
-                f"Error en linea {line_num}: "
-                f"Clave desconocida del archivo config.txt '{key.strip()}'..\n"
-                f"Las claves del subject son: {str_keys}"
-            )
 
+        if not clean_key:
+            raise ValueError(f"Empty key on line {line_num}")
+        if clean_key_upper not in VALID_KEYS:
+            allowed = ", ".join(VALID_KEYS)
+            raise ValueError(
+                f"Error on line {line_num}: "
+                f"Unknown config key '{key.strip()}'.\n"
+                f"Valid keys are: {allowed}"
+            )
         if clean_key in raw_data:
             raise ValueError(
-                f"Clave duplicada '{key.strip()}' en linea {line_num}"
+                f"Duplicate key '{key.strip()}' on line {line_num}"
             )
         raw_data[clean_key] = clean_value
 

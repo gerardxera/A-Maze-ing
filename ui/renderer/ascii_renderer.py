@@ -4,20 +4,31 @@ RESET: str = "\033[0m"
 BOLD: str = "\033[1m"
 
 WALL_COLORS: dict[str, str] = {
-    "Blanco": "\033[97m",
-    "Cian": "\033[96m",
-    "Verde": "\033[92m",
-    "Amarillo": "\033[93m",
+    "White": "\033[97m",
+    "Cyan": "\033[96m",
+    "Green": "\033[92m",
+    "Yellow": "\033[93m",
     "Magenta": "\033[95m",
-    "Azul": "\033[94m",
+    "Blue": "\033[94m",
+    "Orange": "\033[38;5;208m",
+    "Violet": "\033[38;5;141m",
+    "Pink": "\033[38;5;213m",
+    "Turquoise": "\033[38;5;45m",
+    "Lime": "\033[38;5;118m",
+    "Gray": "\033[90m",
 }
 
 PATTERN_42_COLORS: dict[str, str] = {
     "Magenta": "\033[95m",
-    "Cian": "\033[96m",
-    "Amarillo": "\033[93m",
-    "Azul": "\033[94m",
-    "Blanco": "\033[97m",
+    "Cyan": "\033[96m",
+    "Yellow": "\033[93m",
+    "Blue": "\033[94m",
+    "White": "\033[97m",
+    "Orange": "\033[38;5;208m",
+    "Violet": "\033[38;5;141m",
+    "Pink": "\033[38;5;213m",
+    "Gold": "\033[38;5;220m",
+    "Emerald": "\033[38;5;48m",
 }
 
 ENTRY_COLOR: str = "\033[1;92m"

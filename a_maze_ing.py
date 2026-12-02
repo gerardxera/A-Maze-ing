@@ -1,7 +1,4 @@
 #!/usr/bin/python3
-
-"""Punto de entrada principal para ejecutar A-Maze-ing desde consola."""
-
 import sys
 from pydantic import ValidationError
 from mazegen.generator import MazeGenerator, MazeResult
@@ -10,10 +7,10 @@ from ui.config_parser import MazeConfig, parse_config_file
 
 
 class MazeGeneratorAdapter:
-    """Adapta MazeGenerator a la interfaz esperada por el menu CLI."""
+    """Adapts MazeGenerator to the interface expected by the CLI menu."""
 
     def __init__(self, config: MazeConfig) -> None:
-        """Inicializa el generador con la configuracion validada."""
+        """Initializes the generator with the validated configuration."""
         self._generator = MazeGenerator(
             width=config.width,
             height=config.height,
@@ -25,33 +22,33 @@ class MazeGeneratorAdapter:
         self._result: MazeResult | None = None
 
     def generate(self) -> None:
-        """Genera o regenera el laberinto usando el motor backend."""
+        """Generates or regenerates the maze using the backend engine."""
         self._result = self._generator.generate()
 
     def get_grid(self) -> list[list[int]]:
-        """Devuelve la matriz de paredes (0 a 15) para el renderizador."""
+        """Returns the wall matrix (0 to 15) for the renderer."""
         if self._result is None:
-            raise RuntimeError("El laberinto aun no ha sido generado.")
+            raise RuntimeError("The maze has not been generated yet.")
         return self._result.grid.to_int_matrix()
 
     def get_shortest_path(self) -> list[tuple[int, int]]:
-        """Devuelve las coordenadas (x, y) del camino mas corto."""
+        """Returns the (x, y) coordinates of the shortest path."""
         if self._result is None:
-            raise RuntimeError("El laberinto aun no ha sido generado.")
+            raise RuntimeError("The maze has not been generated yet.")
         return list(self._result.path)
 
     def write_output_file(self, path: str) -> None:
-        """Guarda el laberinto en disco con el formato oficial."""
+        """Saves the maze to disk using the official output format."""
         if self._result is None:
-            raise RuntimeError("El laberinto aun no ha sido generado.")
+            raise RuntimeError("The maze has not been generated yet.")
         self._result.save(path)
 
 
 def main() -> None:
-    """Punto de entrada principal de la aplicacion A-Maze-ing."""
+    """Main entry point of the A-Maze-ing application."""
     if len(sys.argv) != 2:
         print(
-            "Uso correcto: python3 a_maze_ing.py <config_file>",
+            "Usage: python3 a_maze_ing.py <config_file>",
             file=sys.stderr,
         )
         sys.exit(1)
@@ -71,7 +68,7 @@ def main() -> None:
         OSError,
         RuntimeError,
     ) as err:
-        print(f"Error de configuracion o ejecucion:\n{err}", file=sys.stderr)
+        print(f"Configuration or execution error:\n{err}", file=sys.stderr)
         sys.exit(1)
 
 
