@@ -1,10 +1,16 @@
 #!/usr/bin/python3
+"""Interactive terminal menu for the A-Maze-ing visualizer."""
 
-import shutil
 import time
 from typing import Protocol
+
 from ui.config_parser import MazeConfig
-from ui.renderer.ascii_renderer import AsciiRenderer, WALL_ALL
+from ui.renderer.ascii_renderer import (
+    AsciiRenderer,
+    MAX_RENDER_HEIGHT,
+    MAX_RENDER_WIDTH,
+    WALL_ALL,
+)
 
 
 class MazeGeneratorProtocol(Protocol):
@@ -40,20 +46,6 @@ def _has_42_pattern(grid: list[list[int]]) -> bool:
     return any(cell == WALL_ALL for row in grid for cell in row)
 
 
-def _get_screen_warning(width: int, height: int) -> str:
-    """Return a warning if the maze exceeds the current terminal size."""
-    term_size = shutil.get_terminal_size(fallback=(120, 40))
-    needed_cols = width * 4 + 1
-    needed_rows = height * 2 + 14
-    if needed_cols > term_size.columns or needed_rows > term_size.lines:
-        return (
-            f"Warning: Maze ({needed_cols}x{needed_rows} chars) exceeds "
-            f"terminal ({term_size.columns}x{term_size.lines}). "
-            "Maximize window or zoom out."
-        )
-    return ""
-
-
 def _print_menu_options(
     renderer: AsciiRenderer,
     config: MazeConfig,
@@ -71,6 +63,9 @@ def _print_menu_options(
     )
     print(
         f"Walls: {renderer.wall_color_name} | "
+        f"Style: {renderer.wall_style_name}"
+    )
+    print(
         f"'42' Color: {renderer.pattern42_color_name} | "
         f"Path: {path_state}"
     )
@@ -79,7 +74,8 @@ def _print_menu_options(
     print("  [2] Show / Hide shortest path")
     print("  [3] Change wall color")
     print("  [4] Change '42' pattern color")
-    print("  [5] Exit")
+    print("  [5] Change wall style")
+    print("  [6] Exit")
     print("-" * 58)
     for warning in warnings:
         print(f"!! {warning}")
@@ -93,7 +89,13 @@ def _animate_path(
     config: MazeConfig,
     path: list[tuple[int, int]],
 ) -> None:
-    """Animate the path step-by-step from entry to exit."""
+    """Animate the path step-by-step if the maze fits on screen."""
+    if (
+        config.width > MAX_RENDER_WIDTH
+        or config.height > MAX_RENDER_HEIGHT
+    ):
+        return
+
     for step in range(1, len(path) + 1):
         _clear_screen()
         renderer.render(grid, config.entry, config.exit, path[:step])
@@ -116,11 +118,9 @@ def run_cli_menu(
         warnings: list[str] = []
         if not _has_42_pattern(grid):
             warnings.append(
-                "Warning: Maze is too small to display the '42' pattern."
+                f"Warning: Maze ({config.width}x{config.height}) is too small "
+                f"to embed '42' pattern (minimum required: 9x7)."
             )
-        screen_warn = _get_screen_warning(config.width, config.height)
-        if screen_warn:
-            warnings.append(screen_warn)
 
         renderer.render(grid, config.entry, config.exit, path)
         _print_menu_options(
@@ -129,7 +129,7 @@ def run_cli_menu(
         status_msg = ""
 
         try:
-            choice = input("Choose an option (1-5): ").strip()
+            choice = input("Choose an option (1-6): ").strip()
         except (KeyboardInterrupt, EOFError):
             print("\nExiting A-Maze-ing. Goodbye!")
             break
@@ -156,8 +156,11 @@ def run_cli_menu(
             status_msg = (
                 f"'42' pattern color: {renderer.pattern42_color_name}."
             )
-        elif choice == "5" or choice.lower() in {"q", "exit", "quit"}:
+        elif choice == "5":
+            renderer.next_wall_style()
+            status_msg = f"Wall style: {renderer.wall_style_name}."
+        elif choice == "6" or choice.lower() in {"q", "exit", "quit"}:
             print("Closing visualizer. Goodbye!")
             break
         else:
-            status_msg = "Invalid option. Enter a number from 1 to 5."
+            status_msg = "Invalid option. Enter a number from 1 to 6."

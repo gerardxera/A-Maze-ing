@@ -1,4 +1,7 @@
 #!/usr/bin/python3
+"""ASCII maze renderer with configurable colors and wall styles."""
+
+from typing import NamedTuple
 
 RESET: str = "\033[0m"
 BOLD: str = "\033[1m"
@@ -41,13 +44,38 @@ WALL_SOUTH: int = 4
 WALL_WEST: int = 8
 WALL_ALL: int = 15
 
+MAX_RENDER_WIDTH: int = 50
+MAX_RENDER_HEIGHT: int = 24
+
+
+class WallStyle(NamedTuple):
+    """Wall rendering style (horizontal segment must be 3 chars)."""
+
+    name: str
+    h_wall: str
+    v_wall: str
+    corner: str
+
+
+WALL_STYLES: tuple[WallStyle, ...] = (
+    WallStyle("Classic", "---", "|", "+"),
+    WallStyle("Arcade", "═══", "║", "╬"),
+    WallStyle("Neon", "───", "│", "┼"),
+    WallStyle("Cyberpunk", "───", "│", "·"),
+    WallStyle("Heavy", "━━━", "┃", "╋"),
+    WallStyle("Dashed", "┄┄┄", "┆", "┼"),
+)
+
 
 class AsciiRenderer:
+    """Renders the maze grid in the terminal using ANSI styles."""
+
     def __init__(self) -> None:
         self._wall_names: list[str] = list(WALL_COLORS.keys())
         self._p42_names: list[str] = list(PATTERN_42_COLORS.keys())
         self._wall_idx: int = 0
         self._p42_idx: int = 0
+        self._style_idx: int = 0
         self.show_path: bool = False
 
     @property
@@ -58,6 +86,14 @@ class AsciiRenderer:
     def pattern42_color_name(self) -> str:
         return self._p42_names[self._p42_idx]
 
+    @property
+    def current_style(self) -> WallStyle:
+        return WALL_STYLES[self._style_idx]
+
+    @property
+    def wall_style_name(self) -> str:
+        return self.current_style.name
+
     def toggle_path(self) -> None:
         self.show_path = not self.show_path
 
@@ -66,6 +102,9 @@ class AsciiRenderer:
 
     def next_42_color(self) -> None:
         self._p42_idx = (self._p42_idx + 1) % len(self._p42_names)
+
+    def next_wall_style(self) -> None:
+        self._style_idx = (self._style_idx + 1) % len(WALL_STYLES)
 
     def _format_cell_interior(
         self,
@@ -94,32 +133,53 @@ class AsciiRenderer:
         path: list[tuple[int, int]],
     ) -> None:
         if not grid or not grid[0]:
-            print("Error: Matriz del laberinto vacia.")
+            print("Error: Maze matrix is empty.")
             return
 
         height = len(grid)
         width = len(grid[0])
+
+        if width > MAX_RENDER_WIDTH or height > MAX_RENDER_HEIGHT:
+            print("\033[1;33m" + "=" * 58)
+            print(
+                f"WARNING: Maze size ({width}x{height}) "
+                "exceeds screen limit "
+                f"({MAX_RENDER_WIDTH}x{MAX_RENDER_HEIGHT})."
+            )
+            print(
+                "Console rendering is omitted to prevent "
+                "terminal line wrapping."
+            )
+            print(
+                "The maze has been successfully generated "
+                "and saved to the output file."
+            )
+            print("=" * 58 + "\033[0m")
+            return
+
         w_ansi = WALL_COLORS[self.wall_color_name]
+        style = self.current_style
+        h_wall = f"{style.h_wall}{style.corner}"
+        h_empty = f"{' ' * len(style.h_wall)}{style.corner}"
+        v_wall = f"{w_ansi}{style.v_wall}{RESET}"
         path_set = set(path)
 
-        top_parts: list[str] = [f"{w_ansi}╬"]
+        top_parts: list[str] = [f"{w_ansi}{style.corner}"]
         for x in range(width):
             has_north = bool(grid[0][x] & WALL_NORTH)
-            top_parts.append("═══╬" if has_north else "   ╬")
+            top_parts.append(h_wall if has_north else h_empty)
         top_parts.append(RESET)
         print("".join(top_parts))
 
         for y in range(height):
             body_parts: list[str] = []
-            bottom_parts: list[str] = [f"{w_ansi}╬"]
+            bottom_parts: list[str] = [f"{w_ansi}{style.corner}"]
 
             for x in range(width):
                 val = grid[y][x]
                 if x == 0:
                     has_west = bool(val & WALL_WEST)
-                    body_parts.append(
-                        f"{w_ansi}║{RESET}" if has_west else " "
-                    )
+                    body_parts.append(v_wall if has_west else " ")
 
                 interior = self._format_cell_interior(
                     (x, y), val, entry, exit_pos, path_set
@@ -127,12 +187,10 @@ class AsciiRenderer:
                 body_parts.append(interior)
 
                 has_east = bool(val & WALL_EAST)
-                body_parts.append(
-                    f"{w_ansi}║{RESET}" if has_east else " "
-                )
+                body_parts.append(v_wall if has_east else " ")
 
                 has_south = bool(val & WALL_SOUTH)
-                bottom_parts.append("═══╬" if has_south else "   ╬")
+                bottom_parts.append(h_wall if has_south else h_empty)
 
             bottom_parts.append(RESET)
             print("".join(body_parts))

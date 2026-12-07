@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Modulo para la definicion e insercion del patron '42'."""
+"""Module for the definition and embedding of the '42' pattern."""
 
 from mazegen.cell import Wall
 from mazegen.grid import Grid
@@ -34,11 +34,6 @@ def apply_pattern_42(grid: Grid) -> bool:
     min_height = PATTERN_HEIGHT + 2
 
     if grid.width < min_width or grid.height < min_height:
-        print(
-            f"Error: Cuadricula ({grid.width}x{grid.height}) demasiado "
-            f"pequena para el patron '42' "
-            f"(minimo: {min_width}x{min_height})."
-        )
         return False
 
     start_x = (grid.width - PATTERN_WIDTH) // 2

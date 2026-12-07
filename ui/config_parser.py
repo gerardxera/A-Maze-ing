@@ -20,8 +20,8 @@ VALID_KEYS: tuple[str, ...] = (
     "SEED",
 )
 
-MAX_WIDTH: int = 50
-MAX_HEIGHT: int = 24
+# Límite alto de seguridad defensivo contra ataques DoS o agotamiento de RAM
+MAX_MAZE_DIMENSION: int = 300
 
 
 class MazeConfig(BaseModel):
@@ -73,10 +73,11 @@ class MazeConfig(BaseModel):
 
     @model_validator(mode="after")
     def check_bounds_and_points(self) -> "MazeConfig":
-        if self.width > MAX_WIDTH or self.height > MAX_HEIGHT:
+        if self.width > MAX_MAZE_DIMENSION or self.height > MAX_MAZE_DIMENSION:
             raise ValueError(
                 f"Maze size ({self.width}x{self.height}) is too large. "
-                f"Maximum allowed is {MAX_WIDTH}x{MAX_HEIGHT}."
+                "Maximum allowed is "
+                f"{MAX_MAZE_DIMENSION}x{MAX_MAZE_DIMENSION}."
             )
 
         ex, ey = self.entry

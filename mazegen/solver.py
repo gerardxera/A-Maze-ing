@@ -1,101 +1,106 @@
 #!/usr/bin/python3
-"""Modulo para la resolucion de laberintos mediante BFS."""
+"""Maze solving utilities using Dijkstra's algorithm."""
 
-from collections import deque
-from mazegen.cell import Cell, Wall
+from collections.abc import Callable
+import heapq
+
 from mazegen.grid import Grid
 
-WALL_TO_DIRECTION: dict[Wall, str] = {
-    Wall.NORTH: "N",
-    Wall.SOUTH: "S",
-    Wall.EAST: "E",
-    Wall.WEST: "W",
-}
+CostFn = Callable[[tuple[int, int], tuple[int, int]], float]
+
+
+def _reconstruct_path(
+    parent: dict[tuple[int, int], tuple[int, int]],
+    exit_pos: tuple[int, int],
+) -> list[tuple[int, int]]:
+    """Rebuild the path from entry to exit_pos in O(k) time."""
+    path: list[tuple[int, int]] = []
+    curr: tuple[int, int] | None = exit_pos
+    while curr is not None:
+        path.append(curr)
+        curr = parent.get(curr)
+    path.reverse()
+    return path
 
 
 def find_shortest_path(
     grid: Grid,
     entry: tuple[int, int],
     exit_pos: tuple[int, int],
+    cost_fn: CostFn | None = None,
 ) -> list[tuple[int, int]]:
-    """Encuentra el camino mas corto entre entry y exit_pos con BFS.
+    """Find the shortest path between entry and exit_pos using Dijkstra.
 
-    Args:
-        grid: Cuadricula del laberinto ya generado.
-        entry: Coordenadas (x, y) de inicio.
-        exit_pos: Coordenadas (x, y) de destino.
-
-    Returns:
-        Lista ordenada de coordenadas [(x, y), ...] desde entry hasta
-        exit_pos, o lista vacia si no existe camino valido.
+    Defaults to uniform cost (1.0), matching BFS optimality while
+    supporting custom non-negative edge weights.
     """
     start_cell = grid.get_cell(entry[0], entry[1])
     target_cell = grid.get_cell(exit_pos[0], exit_pos[1])
 
     if start_cell is None or target_cell is None:
         return []
-
     if start_cell.is_42_cell or target_cell.is_42_cell:
         return []
-
     if entry == exit_pos:
         return [entry]
 
-    queue: deque[Cell] = deque([start_cell])
-    visited: set[tuple[int, int]] = {(start_cell.x, start_cell.y)}
+    distances: dict[tuple[int, int], float] = {entry: 0.0}
     parent: dict[tuple[int, int], tuple[int, int]] = {}
-    reached = False
+    # Flat tuple (dist, x, y) avoids comparing Cell instances on ties.
+    heap: list[tuple[float, int, int]] = [(0.0, entry[0], entry[1])]
 
-    while queue:
-        current = queue.popleft()
+    while heap:
+        curr_dist, x, y = heapq.heappop(heap)
+        curr = (x, y)
 
-        if (current.x, current.y) == exit_pos:
-            reached = True
-            break
+        # Skip stale heap entries (lazy deletion).
+        if curr_dist > distances.get(curr, float("inf")):
+            continue
 
-        for neighbor, wall in grid.get_neighbors(current):
-            if neighbor.is_42_cell:
+        if curr == exit_pos:
+            return _reconstruct_path(parent, exit_pos)
+
+        current_cell = grid.get_cell(x, y)
+        if current_cell is None:
+            continue
+
+        for neighbor, wall in grid.get_neighbors(current_cell):
+            if neighbor.is_42_cell or current_cell.has_wall(wall):
                 continue
 
-            if not current.has_wall(wall):
-                coord = (neighbor.x, neighbor.y)
-                if coord not in visited:
-                    visited.add(coord)
-                    parent[coord] = (current.x, current.y)
-                    queue.append(neighbor)
+            neigh = (neighbor.x, neighbor.y)
+            if cost_fn is not None:
+                step = cost_fn(curr, neigh)
+                if step < 0:
+                    raise ValueError("Dijkstra does not allow negative costs.")
+            else:
+                step = 1.0
 
-    if not reached:
-        return []
+            new_dist = curr_dist + step
+            if new_dist < distances.get(neigh, float("inf")):
+                distances[neigh] = new_dist
+                parent[neigh] = curr
+                heapq.heappush(heap, (new_dist, neigh[0], neigh[1]))
 
-    path: list[tuple[int, int]] = []
-    curr_coord: tuple[int, int] | None = exit_pos
-
-    while curr_coord is not None:
-        path.append(curr_coord)
-        curr_coord = parent.get(curr_coord)
-
-    path.reverse()
-    return path
+    return []
 
 
 def path_to_directions(path: list[tuple[int, int]]) -> str:
-    """Convierte una lista de coordenadas en direcciones (NESW).
+    """Convert an ordered coordinate path into a continuous NESW string.
 
     Args:
-        path: Lista de tuplas (x, y) que forman el camino continuo.
+        path: List of sequential (x, y) coordinates from start to end.
 
     Returns:
-        Cadena de texto con las direcciones (ej. 'EESW').
+        Continuous cardinal direction string (e.g. 'EESWNN').
     """
     if len(path) < 2:
         return ""
 
     directions: list[str] = []
-
     for i in range(len(path) - 1):
         x1, y1 = path[i]
         x2, y2 = path[i + 1]
-
         dx = x2 - x1
         dy = y2 - y1
 
