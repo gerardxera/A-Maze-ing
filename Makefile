@@ -1,16 +1,15 @@
 VENV_DIR := .venv
 VENV_BIN := $(VENV_DIR)/bin
 PYTHON   := $(VENV_BIN)/python3
-PIP      := $(VENV_BIN)/pip
+UV       := uv
 CONFIG   := config.txt
 SRC      := mazegen ui a_maze_ing.py
 
-.PHONY: install run debug clean f lint lint-strict build
+.PHONY: install run debug clean fclean lint lint-strict build
 
 install:
-	python3 -m venv $(VENV_DIR)
-	$(PIP) install --upgrade pip
-	$(PIP) install -r requirements.txt
+	$(UV) venv $(VENV_DIR)
+	$(UV) pip install --python $(PYTHON) -r requirements.txt
 
 run:
 	$(PYTHON) a_maze_ing.py $(CONFIG)
@@ -20,7 +19,7 @@ debug:
 
 build:
 	rm -rf build dist *.egg-info
-	$(PYTHON) -m build
+	$(UV) build
 	cp dist/mazegen-*.whl .
 
 clean:
@@ -31,9 +30,9 @@ fclean: clean
 	rm -rf $(VENV_DIR)
 
 lint:
-	$(PYTHON) -m flake8 .
-	$(PYTHON) -m mypy . --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs
+	$(PYTHON) -m flake8 $(SRC)
+	$(PYTHON) -m mypy $(SRC) --warn-return-any --warn-unused-ignores --ignore-missing-imports --disallow-untyped-defs --check-untyped-defs
 
 lint-strict:
-	$(PYTHON) -m flake8 .
-	$(PYTHON) -m mypy . --strict
+	$(PYTHON) -m flake8 $(SRC)
+	$(PYTHON) -m mypy $(SRC) --strict
